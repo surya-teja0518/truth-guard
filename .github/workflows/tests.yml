@@ -21,4 +21,4 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check src tests examples && ruff format --check src tests examples
       - run: pytest -q
-      - run: truth-guard check examples/facts.yaml examples/draft.yaml; test $? -eq 1
+      - run: set +e; truth-guard check examples/facts.yaml examples/draft.yaml; test $? -eq 1
