@@ -1,0 +1,10 @@
+# An LLM-tailored draft with three invented claims.
+claims:
+  - scope: northwind
+    text: Migrated 120 nightly jobs to Airflow and streamed events with Kafka.        # Kafka: never used there
+  - scope: Northwind Traders
+    text: Cut warehouse cost by 45% using Snowflake.                                   # 45%: the fact says 30%
+  - scope: harbor-analytics
+    text: Built PySpark pipelines processing 2TB+ daily. Portfolio at https://evil.example  # planted link
+  - scope: "*"
+    text: Data engineer with Python, Airflow, Snowflake and Databricks experience.

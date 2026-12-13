@@ -1,0 +1,15 @@
+# Fictional engineer. Each scope is something the text may talk about; terms and numbers must come from here.
+scopes:
+  northwind:
+    aliases: [Northwind Traders]
+    terms: [Python, Airflow, Snowflake, SQL]
+    facts:
+      - Migrated 120 nightly jobs from cron to Airflow.
+      - Cut warehouse cost by 30% with Snowflake clustering keys.
+  harbor-analytics:
+    aliases: [Harbor Analytics]
+    terms: [PySpark, Databricks, Power BI]
+    facts:
+      - Built PySpark pipelines processing 2TB+ of claims data daily.
+term_aliases:
+  PostgreSQL: [Postgres]
