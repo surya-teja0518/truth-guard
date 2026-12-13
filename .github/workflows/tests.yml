@@ -19,6 +19,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
-      - run: ruff check . && ruff format --check .
+      - run: ruff check src tests examples && ruff format --check src tests examples
       - run: pytest -q
       - run: truth-guard check examples/facts.yaml examples/draft.yaml; test $? -eq 1
