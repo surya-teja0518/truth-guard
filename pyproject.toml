@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "truth-guard"
-version = "0.2.0"
+version = "0.1.0"
 description = "Deterministic hallucination checks for LLM output: terms, numbers and links must come from your facts or sources"
 readme = "README.md"
 license = "MIT"
