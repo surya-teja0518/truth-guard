@@ -22,3 +22,4 @@ jobs:
       - run: ruff check src tests examples && ruff format --check src tests examples
       - run: pytest -q
       - run: set +e; truth-guard check examples/facts.yaml examples/draft.yaml; test $? -eq 1
+      - run: set +e; truth-guard check-text examples/rag/answer.txt --source examples/rag/source.txt; test $? -eq 1

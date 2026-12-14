@@ -152,3 +152,67 @@ def test_cli_refuses_yaml_python_tags(tmp_path):
     evil = tmp_path / "f.yaml"
     evil.write_text("!!python/object/apply:os.system ['echo pwned']")
     assert main(["check", str(evil), str(EX / "draft.yaml")]) == 2
+
+
+# ---- 0.2: sources, links from facts, vocabularies, check-text ----
+
+from truth_guard import VOCABULARIES, links_in
+
+SOURCES = {
+    "notes": "Orbit 3.2 adds PostgreSQL 16 support and cuts cold-start time by 35%. Docs: https://docs.orbit.example/3.2",
+    "faq": "The Kafka connector batches up to 500 events per request.",
+}
+
+
+def test_from_sources_builds_one_scope_per_source_with_its_own_terms():
+    sheet = FactSheet.from_sources(SOURCES)
+    assert sheet.scopes["notes"].terms == ["PostgreSQL"] and sheet.scopes["faq"].terms == ["Kafka"]
+    g = TruthGuard(sheet)
+    assert g.check_text("Supports PostgreSQL 16; Kafka batches 500 events.", GLOBAL) == []
+    assert [(v.kind, v.claim) for v in g.check_text("Kafka batches 500 events.", "notes")] == [
+        ("term", "Kafka"),
+        ("number", "500"),
+    ]
+
+
+def test_rag_answer_with_invented_term_number_and_email():
+    g = TruthGuard(FactSheet.from_sources(SOURCES))
+    out = [
+        (v.kind, v.claim) for v in g.check_text("Supports MySQL; cold start 50% faster. Mail sales@x.example.", GLOBAL)
+    ]
+    assert out == [("term", "MySQL"), ("number", "50%"), ("link", "sales@x.example")]
+
+
+def test_links_in_the_facts_or_listed_are_allowed_others_are_not():
+    g = TruthGuard(FactSheet.from_sources(SOURCES))
+    assert g.check_text("Read https://docs.orbit.example/3.2/ for details.", GLOBAL) == []
+    assert [v.kind for v in g.check_text("Read https://evil.example now.", GLOBAL)] == ["link"]
+    sheet = FactSheet(scopes={"a": Scope(links=["+91 98765 43210"], facts=[])})
+    assert TruthGuard(sheet).check_text("Call +91-98765-43210.", "a") == []
+    assert links_in("Mail A@B.example. Or https://x.example/") == {"a@b.example", "https://x.example"}
+
+
+def test_planted_link_still_rejected_when_facts_have_none():
+    # 0.1 behaviour kept: a hand-written fact sheet without links rejects every link.
+    assert [v.kind for v in G.check_text("See https://evil.example", "acme")] == ["link"]
+
+
+def test_vocabulary_none_watches_only_your_terms():
+    sheet = FactSheet(vocabulary=["none"], extra_terms=["Orbit"], scopes={"a": Scope(terms=[], facts=["x"])})
+    out = [(v.kind, v.claim) for v in TruthGuard(sheet).check_text("Orbit runs on Kafka.", "a")]
+    assert out == [("term", "Orbit")]  # Kafka is not watched without the tech list
+    assert "tech" in VOCABULARIES
+
+
+def test_unknown_vocabulary_is_an_error():
+    with pytest.raises(ValidationError):
+        FactSheet(vocabulary=["medicine"], scopes={})
+
+
+def test_cli_check_text(capsys):
+    rag = EX / "rag"
+    assert main(["check-text", str(rag / "answer.txt"), "--source", str(rag / "source.txt")]) == 1
+    out = capsys.readouterr().out
+    assert "MySQL" in out and "50%" in out and "sales@orbit.example" in out and "docs.orbit" not in out
+    assert main(["check-text", str(rag / "source.txt"), "--source", str(rag / "source.txt")]) == 0
+    assert main(["check-text", str(rag / "missing.txt"), "--source", str(rag / "source.txt")]) == 2
