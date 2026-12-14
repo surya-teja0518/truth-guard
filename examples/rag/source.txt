@@ -1,0 +1,4 @@
+Release notes, Orbit 3.2 (fictional product).
+Orbit 3.2 adds PostgreSQL 16 support and cuts cold-start time by 35%.
+The Kafka connector now batches up to 500 events per request.
+Docs: https://docs.orbit.example/3.2

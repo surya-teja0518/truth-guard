@@ -1,12 +1,14 @@
 """Deterministic hallucination guard for LLM-written text.
 
-You give it a fact sheet (what is true, grouped into scopes such as an employer, a project or a product) and
-an LLM draft (pieces of text, each tagged with the scope it talks about). It reports every claim in the
-draft that the fact sheet does not support:
+You give it a fact sheet (what is true, grouped into scopes such as a source document, a product, a
+customer or an employer) and an LLM draft (pieces of text, each tagged with the scope it talks about). It
+reports every claim in the draft that the fact sheet does not support. A fact sheet can be written by hand
+or built from source text with `FactSheet.from_sources` (e.g. the passages a RAG system retrieved):
 
   term    a known technical term (Kafka, Snowflake, LangGraph...) that is not listed for that scope
   number  a number or metric (40%, 2TB+, 15-20 hours, $1.2M) that does not appear in that scope's facts
-  link    a URL, email address or phone number (an LLM fed untrusted input can be steered into planting one)
+  link    a URL, email address or phone number that is not in the facts (an LLM fed untrusted input can be
+          steered into planting one)
   scope   the draft names a scope the fact sheet does not have
 
 No LLM, no network: the same input always gives the same verdict, so it can sit in CI or in front of an
@@ -91,6 +93,9 @@ DEFAULT_TERMS = [
     "Iceberg",
 ]
 
+# Named word lists to watch for, chosen per fact sheet (FactSheet.vocabulary). "none" = only your own terms.
+VOCABULARIES: dict[str, list[str]] = {"tech": DEFAULT_TERMS, "none": []}
+
 _NUM = re.compile(
     r"(?<![A-Za-z]-)(?<![\w.])[$₹€£]?\d+(?:[.,]\d+)*"
     r"(?:\s?(?:%|x|k|m|b|mn|bn|cr|million|billion|thousand|lakhs?|crores?|tb|gb|pb|hrs?|hours?|ms))?\+?(?![\w%+])",
@@ -107,6 +112,16 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+def _link_key(s: str) -> str:
+    """Links compare without case, trailing punctuation, a trailing slash or spaces/dashes in phone numbers."""
+    s = s.strip().rstrip(".,;:!?").rstrip("/").lower()
+    return re.sub(r"[\s-]", "", s) if re.fullmatch(r"\+?[\d\s-]+", s) else s
+
+
+def links_in(text: str) -> set[str]:
+    return {_link_key(m.group(0)) for m in _LINKISH.finditer(text)}
+
+
 def numbers_in(text: str) -> set[str]:
     """Number tokens, normalised: '2 TB+' -> '2tb+', '1,200' -> '1200', '15–20 hours' -> {'15', '20hours'}."""
     return {re.sub(r"[\s,]", "", m.group(0)).lower() for m in _NUM.finditer(text)}
@@ -117,6 +132,9 @@ class Scope(BaseModel):
     terms: list[str] = Field(default_factory=list, description="technical terms true for this scope")
     facts: list[str] = Field(default_factory=list, description="source sentences; their numbers are allowed")
     aliases: list[str] = Field(default_factory=list, description="other names for this scope")
+    links: list[str] = Field(
+        default_factory=list, description="URLs / emails / phone numbers allowed for this scope (besides any in facts)"
+    )
 
 
 class FactSheet(BaseModel):
@@ -126,6 +144,31 @@ class FactSheet(BaseModel):
         default_factory=dict, description="canonical term -> spellings (PostgreSQL: [Postgres])"
     )
     extra_terms: list[str] = Field(default_factory=list, description="vocabulary to watch for besides the defaults")
+    vocabulary: list[str] = Field(
+        default_factory=lambda: ["tech"], description=f"built-in word lists to watch for: {sorted(VOCABULARIES)}"
+    )
+
+    def model_post_init(self, context, /) -> None:
+        unknown = [v for v in self.vocabulary if v not in VOCABULARIES]
+        if unknown:
+            raise ValueError(f"unknown vocabulary {unknown}; choose from {sorted(VOCABULARIES)}")
+
+    @classmethod
+    def from_sources(
+        cls,
+        sources: dict[str, str],
+        vocabulary: Iterable[str] = ("tech",),
+        extra_terms: Iterable[str] = (),
+        term_aliases: dict[str, list[str]] | None = None,
+    ) -> FactSheet:
+        """One scope per source text (e.g. retrieved passages, a product spec, a ticket). Its facts are the text
+        itself and its terms are the watched terms that occur in it, so a draft may only use terms and numbers
+        that its source contains. Check text against all of them at once with scope '*'."""
+        vocabulary, extra_terms, term_aliases = list(vocabulary), list(extra_terms), dict(term_aliases or {})
+        sheet = cls(scopes={}, vocabulary=vocabulary, extra_terms=extra_terms, term_aliases=term_aliases)
+        finder = TruthGuard(sheet)
+        scopes = {name: Scope(terms=sorted(set(finder.terms_in(text))), facts=[text]) for name, text in sources.items()}
+        return cls(scopes=scopes, vocabulary=vocabulary, extra_terms=extra_terms, term_aliases=term_aliases)
 
 
 class Claim(BaseModel):
@@ -166,8 +209,11 @@ def _term_regex(terms: Iterable[str]) -> re.Pattern | None:
 
 
 class TruthGuard:
-    def __init__(self, facts: FactSheet, default_terms: Iterable[str] = DEFAULT_TERMS):
+    def __init__(self, facts: FactSheet, default_terms: Iterable[str] | None = None):
+        """default_terms overrides the fact sheet's `vocabulary` (kept for 0.1 callers)."""
         self.facts = facts
+        if default_terms is None:
+            default_terms = [t for v in facts.vocabulary for t in VOCABULARIES[v]]
         self._canon: dict[str, str] = {}
         for canon, spellings in facts.term_aliases.items():
             for s in (canon, *spellings):
@@ -187,8 +233,13 @@ class TruthGuard:
                 self._scope_of[norm(n)] = name
         self._global = (
             set().union(*(self._terms(sc) for sc in facts.scopes.values())) if facts.scopes else set(),
-            numbers_in(" ".join(f for sc in facts.scopes.values() for f in sc.facts)),
+            numbers_in(_LINKISH.sub(" ", " ".join(f for sc in facts.scopes.values() for f in sc.facts))),
+            set().union(*(self._links(sc) for sc in facts.scopes.values())) if facts.scopes else set(),
         )
+
+    @staticmethod
+    def _links(sc: Scope) -> set[str]:
+        return links_in(" ".join(sc.facts)) | {_link_key(x) for x in sc.links}
 
     def _c(self, term: str) -> str:
         return self._canon.get(norm(term), norm(term))
@@ -209,26 +260,32 @@ class TruthGuard:
 
     def check_text(self, text: str, scope: str, where: str = "text") -> list[Violation]:
         if scope == GLOBAL:
-            terms, nums = self._global
+            terms, nums, links = self._global
         else:
             name = self._scope_of.get(norm(scope))
             if name is None:
                 return [Violation(kind="scope", claim=scope, where=where, reason="not a scope in the fact sheet")]
             sc = self.facts.scopes[name]
-            terms, nums = self._terms(sc), numbers_in(" ".join(sc.facts))
+            terms, nums = self._terms(sc), numbers_in(_LINKISH.sub(" ", " ".join(sc.facts)))
+            links = self._links(sc)
         v = []
-        for t in self.terms_in(text):
+        listed = "not in the facts" if scope == GLOBAL else f"not listed for scope '{scope}'"
+        in_facts = "not in the facts" if scope == GLOBAL else f"not in the facts for scope '{scope}'"
+        bare = _LINKISH.sub(" ", text)  # a link is judged once, as a link: its digits are not loose numbers
+        for t in self.terms_in(bare):
             if self._c(t) not in terms:
-                v.append(Violation(kind="term", claim=t, where=where, reason=f"not listed for scope '{scope}'"))
-        for n in sorted(numbers_in(text) - nums):
-            v.append(Violation(kind="number", claim=n, where=where, reason=f"not in the facts for scope '{scope}'"))
+                v.append(Violation(kind="term", claim=t, where=where, reason=listed))
+        for n in sorted(numbers_in(bare) - nums):
+            v.append(Violation(kind="number", claim=n, where=where, reason=in_facts))
         for m in _LINKISH.finditer(text):
+            if _link_key(m.group(0)) in links:
+                continue
             v.append(
                 Violation(
                     kind="link",
-                    claim=m.group(0)[:40],
+                    claim=m.group(0).rstrip(".,;:!?")[:40],
                     where=where,
-                    reason="links, emails and phone numbers are not allowed in generated text",
+                    reason=f"link, email or phone number {in_facts}",
                 )
             )
         return v

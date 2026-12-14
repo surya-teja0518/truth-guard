@@ -3,6 +3,7 @@
 from truth_guard.guard import (
     DEFAULT_TERMS,
     GLOBAL,
+    VOCABULARIES,
     Claim,
     Draft,
     FactSheet,
@@ -11,12 +12,14 @@ from truth_guard.guard import (
     TruthGuard,
     Violation,
     guarded,
+    links_in,
     numbers_in,
 )
 
 __all__ = [
     "DEFAULT_TERMS",
     "GLOBAL",
+    "VOCABULARIES",
     "Claim",
     "Draft",
     "FactSheet",
@@ -25,6 +28,7 @@ __all__ = [
     "TruthGuard",
     "Violation",
     "guarded",
+    "links_in",
     "numbers_in",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

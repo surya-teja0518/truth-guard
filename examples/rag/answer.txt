@@ -1,0 +1,2 @@
+Orbit 3.2 supports PostgreSQL 16 and MySQL, and cuts cold-start time by 50%.
+The Kafka connector batches up to 500 events. See https://docs.orbit.example/3.2 or email sales@orbit.example.

@@ -4,14 +4,31 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "truth-guard"
-version = "0.1.0"
-description = "Deterministic hallucination checks for LLM-written text against a fact sheet"
+version = "0.2.0"
+description = "Deterministic hallucination checks for LLM output: terms, numbers and links must come from your facts or sources"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [{ name = "Surya Teja Vajjhala" }]
 dependencies = ["pydantic>=2.6,<3", "pyyaml>=6,<7"]
-keywords = ["llm", "hallucination", "guardrails", "evaluation", "resume"]
+keywords = ["llm", "hallucination", "guardrails", "rag", "fact-checking", "evaluation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/surya-teja0518/truth-guard"
+Changelog = "https://github.com/surya-teja0518/truth-guard/blob/main/CHANGELOG.md"
+Issues = "https://github.com/surya-teja0518/truth-guard/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
@@ -21,6 +38,9 @@ truth-guard = "truth_guard.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+truth_guard = ["py.typed"]
 
 [tool.ruff]
 line-length = 120
