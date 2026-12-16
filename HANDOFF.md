@@ -23,6 +23,14 @@ Read this at session start. Add an entry at session end. Never put secrets, toke
 ## Log
 
 ### 2026-12-16 | cloud | branch `claude/quirky-bohr-buth2d`
+- Done: added `ROADMAP.md` (step 0 publish checklist, versions 0.2 to 0.6, then 1.0). Read-only summary of the
+  library given to Surya earlier.
+- State: docs only, no code change. Tests not re-run.
+- Next: Surya to do the Step 0 publish checklist (PyPI trusted publishing is configured outside the repo and was
+  not verified); then open GitHub issues for the 0.2 items.
+- Watch out: no `v0.1.0` tag or GitHub release existed when checked, so 0.1.0 is probably not on PyPI yet.
+
+### 2026-12-16 | cloud | branch `claude/quirky-bohr-buth2d`
 - Done: created cloud environment `truth-guard` (limited network, no secrets or variables). Its setup script makes
   a `.venv` and runs `pip install -e ".[dev]"`. Added `CLAUDE.md` and this log.
 - State: 31 tests pass, ruff clean at the time of writing. The setup script has not yet been proven on a fresh
