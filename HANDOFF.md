@@ -22,6 +22,11 @@ business or content plans here; those belong in a private place. Newest entry fi
 
 ## Log
 
+### 2026-12-16 | desktop | branch `docs/roadmap-pypi-env`
+- Done: ticked "Create the `pypi` environment" in `ROADMAP.md` (it exists: required reviewer, `v*` tags only).
+- State: docs only.
+- Next: trusted publisher on pypi.org, then the `v0.1.0` release.
+
 ### 2026-12-16 | cloud | branch `claude/quirky-bohr-buth2d`
 - Done: added `CLAUDE.md` and this log; added `ROADMAP.md` (0.2 to 1.0, features only).
 - State: docs only, no library code changed. 31 tests passed at last run.
