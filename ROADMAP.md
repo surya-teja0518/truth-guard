@@ -1,8 +1,7 @@
 # Roadmap
 
-Plan for the next five releases after 0.1.0, then 1.0. Each release has one theme, a list of changes, a
-"done when" test, and a content hook (something worth writing or posting about). Dates are targets, not promises.
-Cadence: one minor release about every 4 to 6 weeks, patch releases as needed.
+Plan for the next five releases after 0.1.0, then 1.0. Each release has one theme, a list of changes and a
+"done when" test. There are no fixed dates; releases ship when they pass their "done when" test.
 
 ## Principles (these decide what gets rejected)
 
@@ -17,7 +16,7 @@ Cadence: one minor release about every 4 to 6 weeks, patch releases as needed.
 - [ ] Configure trusted publishing on pypi.org (project `truth-guard`, workflow `release.yml`, environment `pypi`).
 - [ ] Create the `pypi` environment in the GitHub repo settings.
 - [ ] Publish a GitHub release tagged `v0.1.0`; confirm `pip install truth-guard` works in a clean venv.
-- [ ] Add badges (PyPI, tests, Python versions) to the README and open issues for each item below.
+- [ ] Add badges (PyPI, tests, Python versions) to the README.
 
 ## 0.2: Sharper matching (close the known limits)
 
@@ -31,7 +30,6 @@ Theme: fewer false passes. This is the release that makes the tool trustworthy, 
 - Case and plural handling for terms (`Kafka` vs `kafka`, `connector` vs `connectors`) with tests for each.
 - Done when: a published benchmark file of 100+ labelled good and bad answers passes, and the README "Limits"
   section is shorter than it is today.
-- Content hook: "The 500 users bug: why checking a number exists isn't enough."
 
 ## 0.3: Fits into real LLM code
 
@@ -43,7 +41,6 @@ Theme: be easy to drop into a stack.
 - `assert_supported(text, sources)` helper and a pytest plugin so evals can use it in one line.
 - Typed result objects stay stable; add `GuardOutcome.attempts` history for debugging retries.
 - Done when: each adapter has a runnable example in `examples/` that runs in CI against a fake client.
-- Content hook: "Add a hallucination gate to your RAG app in 10 lines."
 
 ## 0.4: CI and team workflow
 
@@ -54,7 +51,6 @@ Theme: make it the thing teams put in their pipeline.
 - Config in `pyproject.toml` (`[tool.truth-guard]`) so CLI flags are not repeated; `truth-guard init` scaffolds it.
 - Baseline file for known, accepted violations, with a reason and an expiry date, so adoption does not need a clean slate.
 - Done when: a sample repo uses the Action and a PR shows an inline annotation for a bad claim.
-- Content hook: "Failing a pull request when the docs hallucinate."
 
 ## 0.5: Beyond tech vocabulary
 
@@ -67,7 +63,6 @@ Theme: work in domains other than software.
 - Non-English support: Unicode word boundaries, decimal comma (`1,5` vs `1.5`), and at least one non-English
   test suite (start with Hindi and Spanish number formats).
 - Done when: three domain packs ship with their own benchmark files and a contributor guide for adding more.
-- Content hook: "Drug names and dosages: a guardrail for health chatbots."
 
 ## 0.6: Optional semantic layer
 
@@ -79,7 +74,6 @@ Theme: cover what regex cannot, without breaking the deterministic core.
   claims are reported ("coverage: 7 of 9 claims checked") instead of silently skipped.
 - Report which parts of an answer were *not* checked, so a human knows where to look.
 - Done when: the coverage number appears in CLI and JSON output and the docs explain the deterministic-first design.
-- Content hook: "What a hallucination checker should admit it can't check."
 
 ## 1.0: Stable API
 
@@ -93,5 +87,4 @@ Theme: cover what regex cannot, without breaking the deterministic core.
 
 - Label a few issues `good first issue` (new vocabulary entries, number formats, docs examples).
 - Keep a public `ideas` list in GitHub Discussions; move accepted ideas into this file.
-- Review this roadmap at each release and edit it. A roadmap that is never changed is a dead roadmap.
-- After each release, post one short write-up using the content hook above and link the changelog.
+- Review this roadmap at each release and edit it, so it reflects what is actually planned.
