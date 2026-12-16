@@ -14,7 +14,7 @@ Plan for the next five releases after 0.1.0, then 1.0. Each release has one them
 ## Step 0: ship 0.1.0 (before anything else)
 
 - [ ] Configure trusted publishing on pypi.org (project `truth-guard`, workflow `release.yml`, environment `pypi`).
-- [ ] Create the `pypi` environment in the GitHub repo settings.
+- [x] Create the `pypi` environment in the GitHub repo settings (required reviewer, `v*` tags only).
 - [ ] Publish a GitHub release tagged `v0.1.0`; confirm `pip install truth-guard` works in a clean venv.
 - [ ] Add badges (PyPI, tests, Python versions) to the README.
 
