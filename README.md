@@ -149,6 +149,11 @@ Extracted from CORTEX, my job-search agent, where every LLM-tailored resume goes
 truth-guard, retry (at most 2), then human approval. CORTEX itself is private; this library is the
 reusable part.
 
+## AI assistance
+
+Built by Surya Teja Vajjhala with AI assistance from Claude Code. Design decisions, review and maintenance
+are mine.
+
 ## Development
 
 ```bash
