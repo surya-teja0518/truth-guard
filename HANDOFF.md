@@ -22,6 +22,11 @@ business or content plans here; those belong in a private place. Newest entry fi
 
 ## Log
 
+### 2026-12-17 | cloud | branch `claude/quirky-bohr-buth2d`
+- Done: added an "AI assistance" note to `README.md`.
+- State: docs only, no library code changed.
+- Next: publish the 0.1.0 GitHub release, then begin 0.2.
+
 ### 2026-12-16 | desktop | branch `docs/roadmap-pypi-env`
 - Done: ticked "Create the `pypi` environment" in `ROADMAP.md` (it exists: required reviewer, `v*` tags only).
 - State: docs only.
