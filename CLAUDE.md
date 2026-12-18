@@ -1,14 +1,13 @@
 # truth-guard: session instructions
 
-## Handoff log (read this first)
+This repo is public. Never put secrets, personal details, or business or content plans in any file here.
 
-At the start of every session, read `HANDOFF.md` before doing anything else. It is the shared log between
-cloud, mobile and desktop sessions. Before it, run `git fetch origin` and check whether a newer copy exists on
-`origin/main` or on the branch you are told to work on (`git log -3 origin/main -- HANDOFF.md`). If so, merge
-or read that copy first.
+## Handoff log
 
-At the end of every session (or before a long pause), add a new entry at the top of the log in `HANDOFF.md`,
-commit it and push it. Do this even if the session did little: a one-line "nothing changed" entry is still useful.
+Session notes, the roadmap and the handoff log are kept in a separate private repo, `truth-guard-private`
+(`HANDOFF.md` and `ROADMAP.md`). If it is attached to the session, read its `HANDOFF.md` before doing anything
+else, and add an entry there at the end of the session. If it is not attached, say so and carry on; do not
+recreate those files in this repo.
 
 ## Project
 
