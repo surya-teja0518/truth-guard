@@ -145,14 +145,13 @@ versions; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Where it comes from
 
-Extracted from CORTEX, my job-search agent, where every LLM-tailored resume goes through generate,
-truth-guard, retry (at most 2), then human approval. CORTEX itself is private; this library is the
-reusable part.
+The idea for truth-guard came while building CORTEX, my own LLM-powered job-search application, where every
+tailored resume had to be checked for invented skills, numbers and links. This library is the reusable part.
+CORTEX itself is private.
 
 ## AI assistance
 
-Built by Surya Teja Vajjhala with AI assistance from Claude Code. Design decisions, review and maintenance
-are mine.
+Built by me with AI assistance. The idea, design decisions, review and maintenance are my own.
 
 ## Development
 
