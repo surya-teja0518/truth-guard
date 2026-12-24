@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -216,3 +217,79 @@ def test_cli_check_text(capsys):
     assert "MySQL" in out and "50%" in out and "sales@orbit.example" in out and "docs.orbit" not in out
     assert main(["check-text", str(rag / "source.txt"), "--source", str(rag / "source.txt")]) == 0
     assert main(["check-text", str(rag / "missing.txt"), "--source", str(rag / "source.txt")]) == 2
+
+
+# ---- 0.2: offsets, number normalisation, strict_numbers ----
+
+import json
+
+
+def test_violations_carry_offsets_into_the_checked_text():
+    text = "Used Tableau, 45% faster, see https://evil.example now."
+    out = {v.kind: v for v in G.check_text(text, "acme")}
+    for kind, claim in (("term", "Tableau"), ("number", "45%"), ("link", "https://evil.example")):
+        assert text[out[kind].start : out[kind].end] == claim
+    assert G.check_text("x", "nope")[0].start is None  # scope violations have no span
+
+
+def test_offsets_stay_correct_after_a_link():
+    text = "Mail https://evil.example/1 then use Rust."
+    rust = next(v for v in G.check_text(text, "acme") if v.kind == "term")
+    assert text[rust.start : rust.end] == "Rust"
+
+
+def test_numbers_in_keeps_its_0_1_tokens():
+    assert numbers_in("Moved 2 TB+ and 1,200 rows; 15–20 hours") == {"2tb+", "1200", "15", "20hours"}
+
+
+def test_strict_numbers_via_fact_sheet_and_cli(tmp_path, capsys):
+    src = tmp_path / "s.txt"
+    src.write_text("Handled 500 requests per day.")
+    ans = tmp_path / "a.txt"
+    ans.write_text("Served 500 users.")
+    assert main(["check-text", str(ans), "--source", str(src)]) == 0
+    capsys.readouterr()
+    assert main(["check-text", str(ans), "--source", str(src), "--strict-numbers", "--json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out[0]["kind"] == "number" and out[0]["start"] == 7 and out[0]["end"] == 10
+    sheet = FactSheet.model_validate({"strict_numbers": True, "scopes": {"a": {"facts": ["Handled 500 requests."]}}})
+    assert [v.claim for v in TruthGuard(sheet).check_text("500 users", "a")] == ["500"]
+
+
+def test_strict_numbers_is_off_by_default():
+    assert FactSheet(scopes={}).strict_numbers is False
+
+
+def test_unknown_names_are_scoped_and_carry_offsets():
+    sheet = FactSheet(
+        flag_unknown_names=True,
+        scopes={"a": Scope(facts=["Rolled out Collibra."]), "b": Scope(aliases=["Beta Corp"], facts=["Ran audits."])},
+    )
+    g = TruthGuard(sheet)
+    text = "Joined Beta Corp and ran Collibra's audits."
+    (v,) = g.check_text(text, "b")
+    assert (v.kind, text[v.start : v.end]) == ("name", "Collibra")
+    assert g.check_text("Then ran Collibra.", "a") == [] and g.check_text(text, GLOBAL) == []
+
+
+def test_unknown_names_cli_flag(tmp_path, capsys):
+    (tmp_path / "s.txt").write_text("Uses Python.")
+    (tmp_path / "a.txt").write_text("Uses Python and Collibra.")
+    args = ["check-text", str(tmp_path / "a.txt"), "--source", str(tmp_path / "s.txt")]
+    assert main(args) == 0
+    assert main([*args, "--unknown-names"]) == 1
+    assert "name: 'Collibra'" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("unit", ["a", "a.", "Aa ", "1-", "two hundred ", "Jan ", "a@"])
+def test_long_hostile_text_is_checked_quickly(unit):
+    g = TruthGuard(FactSheet.from_sources({"s": "x"}, flag_unknown_names=True, strict_numbers=True))
+    began = time.perf_counter()
+    g.check_text(unit * (40_000 // len(unit)), GLOBAL)
+    assert time.perf_counter() - began < 5  # was 18 s in 0.1 for a 40 KB run of letters
+
+
+def test_date_violations_carry_offsets():
+    text = "Shipped on Dec 19, 2026."
+    (v,) = TruthGuard(FactSheet.from_sources({"s": "Shipped 2026-12-14."})).check_text(text, GLOBAL)
+    assert (v.kind, text[v.start : v.end]) == ("date", "Dec 19, 2026")
