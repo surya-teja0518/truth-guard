@@ -1,7 +1,8 @@
 """truth-guard: check LLM-written text against facts. Exit 0 = supported, 1 = violations, 2 = bad input.
 
 truth-guard check FACTS.yaml DRAFT.yaml [--json]              scoped claims against a fact sheet
-truth-guard check-text ANSWER.txt --source DOC.txt [--source ...] [--vocabulary tech] [--term X] [--json]
+truth-guard check-text ANSWER.txt --source DOC.txt [--source ...] [--vocabulary tech] [--term X] [--strict-numbers]
+                       [--unknown-names] [--json]
                                                               plain text against source documents
                                                               (ANSWER '-' = stdin)
 """
@@ -56,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--source", action="append", required=True, help="a source document (repeatable)")
     t.add_argument("--vocabulary", action="append", choices=sorted(VOCABULARIES), help="built-in word list(s)")
     t.add_argument("--term", action="append", default=[], help="an extra term to watch for (repeatable)")
+    t.add_argument("--unknown-names", action="store_true", help="also flag names found nowhere in the sources")
+    t.add_argument("--strict-numbers", action="store_true", help="a bare number must sit next to the same noun")
     t.add_argument("--json", action="store_true", help="print violations as JSON")
     a = p.parse_args(argv)
     if a.cmd == "check-text":
@@ -65,7 +68,13 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, UnicodeDecodeError) as e:
             print(f"truth-guard: bad input: {type(e).__name__}", file=sys.stderr)
             return 2
-        sheet = FactSheet.from_sources(sources, vocabulary=a.vocabulary or ["tech"], extra_terms=a.term)
+        sheet = FactSheet.from_sources(
+            sources,
+            vocabulary=a.vocabulary or ["tech"],
+            extra_terms=a.term,
+            strict_numbers=a.strict_numbers,
+            flag_unknown_names=a.unknown_names,
+        )
         return _report(TruthGuard(sheet).check_text(answer, GLOBAL, where="answer"), 1, a.json)
     try:
         facts, draft = _load(a.facts, FactSheet), _load(a.draft, Draft)
