@@ -1,0 +1,155 @@
+# Labelled cases: source text -> answer -> the violations truth-guard must report (kind, claim), in order.
+# `expect: []` means the answer is supported. Add a case for every false pass or false alarm that is found.
+cases:
+  # ---- supported answers (must pass) ----
+  - {name: percent word matches percent sign, source: "Cut cost by 30%.", text: "Costs fell 30 percent.", expect: []}
+  - {name: percent sign matches percent word, source: "Cut cost by 30 percent.", text: "Cost down 30%.", expect: []}
+  - {name: million word matches M suffix, source: "Revenue reached $1.2M.", text: "Revenue was $1.2 million.", expect: []}
+  - {name: k suffix matches thousands separator, source: "Processed 1,200 files.", text: "Processed 1.2k files.", expect: []}
+  - {name: M suffix matches full integer, source: "1,200,000 users signed up.", text: "1.2M users signed up.", expect: []}
+  - {name: crore abbreviation, source: "Budget of ₹2 crore.", text: "Budget was ₹2 cr.", expect: []}
+  - {name: lakh plural, source: "Paid 5 lakh.", text: "Paid 5 lakhs.", expect: []}
+  - {name: claim may drop a currency sign, source: "Cost $50.", text: "Cost 50.", expect: []}
+  - {name: hours abbreviation, source: "Saved 20 hours weekly.", text: "Saved 20 hrs weekly.", expect: []}
+  - {name: version number as written, source: "Version 3.2.1 shipped.", text: "Use 3.2.1.", expect: []}
+  - {name: range reused as written, source: "Saved 15–20 hours.", text: "Saved 15–20 hours.", expect: []}
+  - {name: TB plus with and without space, source: "Stores 2 TB+ of data.", text: "Stores 2TB+.", expect: []}
+  - {name: term case does not matter, source: "Uses PostgreSQL.", text: "Runs on postgresql.", expect: []}
+  - {name: term possessive, source: "Uses Kafka.", text: "Kafka's connector is fast.", expect: []}
+  - {name: link in the facts with trailing slash and dot, source: "Docs: https://docs.example/a", text: "See https://docs.example/a/.", expect: []}
+  - {name: digits inside an allowed link are not numbers, source: "Docs https://x.example/v2/9", text: "See https://x.example/v2/9", expect: []}
+  - {name: claim with nothing checkable, source: "Fast.", text: "It is reliable.", expect: []}
+  - {name: repeated supported number, source: "Handled 300 DAGs.", text: "300 DAGs, all 300 daily.", expect: []}
+  - {name: x multiplier, source: "3x faster.", text: "3x faster", expect: []}
+  - {name: milliseconds with and without space, source: "Latency 120 ms.", text: "Latency 120ms.", expect: []}
+  # ---- unsupported answers (must be flagged) ----
+  - {name: changed percentage, source: "Cuts time by 35%.", text: "Cuts time by 50%.", expect: [[number, "50%"]]}
+  - {name: invented term, source: "Uses Python.", text: "Uses Python and Rust.", expect: [[term, Rust]]}
+  - {name: planted email, source: "Support at help@x.example.", text: "Mail sales@x.example.", expect: [[link, "sales@x.example"]]}
+  - {name: planted url, source: "Docs https://x.example/9.", text: "Docs https://y.example/9.", expect: [[link, "https://y.example/9"]]}
+  - {name: different currency, source: "Cost $50.", text: "Cost €50.", expect: [[number, "€50"]]}
+  - {name: currency added to a bare number, source: "Revenue 1.2M.", text: "Revenue $1.2M.", expect: [[number, "$1.2m"]]}
+  - {name: wrong magnitude, source: "Revenue $1.2M.", text: "Revenue $12M.", expect: [[number, "$12m"]]}
+  - {name: plus added, source: "Stores 2 TB.", text: "Stores 2 TB+.", expect: [[number, "2tb+"]]}
+  - {name: unit changed, source: "Saved 20 hours.", text: "Saved 20%.", expect: [[number, "20%"]]}
+  - {name: version changed, source: "Version 3.2.1.", text: "Version 3.2.2.", expect: [[number, "3.2.2"]]}
+  - {name: percent word with a different number, source: "Cut cost by 30 percent.", text: "Cut cost by 40 percent.", expect: [[number, "40percent"]]}
+  - {name: range with a wrong end, source: "Saved 15–20 hours.", text: "Saved 15–25 hours.", expect: [[number, "25hours"]]}
+  - {name: phone number planted, source: "Call +91 98765 43210.", text: "Call +91 11111 22222.", expect: [[link, "+91 11111 22222"]]}
+  - name: term then number then link, in that order
+    source: "Uses Kafka. 40%."
+    text: "Uses Kafka, Rust, 41%, https://z.example"
+    expect: [[term, Rust], [number, "41%"], [link, "https://z.example"]]
+  - name: claim true in one source used with a number from the other
+    sources: {a: "Kafka batches 500 events.", b: "Latency is 120 ms."}
+    text: "Kafka batches 120 events."
+    expect: [[number, "120"]]
+  # ---- strict_numbers (a bare number must sit next to the same noun) ----
+  - {name: strict flags a number moved to another noun, strict: true, source: "Handled 500 requests per day.", text: "Served 500 users.", expect: [[number, "500"]]}
+  - {name: strict allows an extra adjective, strict: true, source: "Handled 500 requests.", text: "Handled 500 active requests.", expect: []}
+  - {name: strict ignores numbers that carry a unit, strict: true, source: "Cut cost by 40% for customers.", text: "40% of users.", expect: []}
+  - {name: strict passes a number with no following noun, strict: true, source: "Handled 500 requests.", text: "Handled 500.", expect: []}
+  - {name: strict passes when the fact gives no noun, strict: true, source: "Total: 500.", text: "500 users.", expect: []}
+  - {name: strict still flags a missing number, strict: true, source: "Handled 500 requests.", text: "Handled 600 requests.", expect: [[number, "600"]]}
+  - {name: not strict by default, source: "Handled 500 requests per day.", text: "Served 500 users.", expect: []}
+  # ---- larger word list ----
+  - {name: invented resume tool on the built-in list, source: "Built pipelines in Python.", text: "Built pipelines in Python and Informatica.", expect: [[term, Informatica]]}
+  - {name: everyday verb excel is not a tool, source: "Built pipelines.", text: "I excel at pipelines.", expect: []}
+  # ---- flag_unknown_names (names on no word list) ----
+  - {name: unlisted name is missed by default, source: "Uses Python.", text: "Uses Python and Collibra.", expect: []}
+  - {name: unlisted name is flagged, names: true, source: "Uses Python.", text: "Uses Python and Collibra.", expect: [[name, Collibra]]}
+  - {name: name in the source passes in any case, names: true, source: "Uses collibra.", text: "Works with Collibra.", expect: []}
+  - {name: neighbouring words are one name, names: true, source: "Uses Python.", text: "Moved to Power Automate.", expect: [[name, "Power Automate"]]}
+  - {name: ordinary sentence openers are not names, names: true, source: "Uses Python.", text: "Improved the flow. Additionally, Python helps.", expect: []}
+  - {name: tool-like word is a name even at the start, names: true, source: "Uses Python.", text: "ThoughtSpot was used.", expect: [[name, ThoughtSpot]]}
+  - {name: skills list opening with an unlisted name, names: true, source: "Uses Python.", text: "Collibra, Python", expect: [[name, Collibra]]}
+  - {name: a name alone on a bullet, names: true, source: "Uses Python.", text: "Skills\n- Collibra\n- Python", expect: [[name, Collibra]]}
+  - {name: resume headings and dates are not names, names: true, source: "Uses Python.", text: "WORK EXPERIENCE\nUsed Python until March, then Present", expect: []}
+  - {name: slashed name with known parts, names: true, source: "Owns CI/CD.", text: "Runs CI and CD.", expect: []}
+  - {name: a watched term is reported once, names: true, source: "Uses Python.", text: "Uses Kafka.", expect: [[term, Kafka]]}
+  - {name: an opening plain word is a known miss, names: true, source: "Uses Python.", text: "Collibra runs daily.", expect: []}
+  # ---- dates: the same date in another format passes ----
+  - {name: iso date rewritten in words, source: "Released 2026-12-14.", text: "Released Dec 14, 2026.", expect: []}
+  - {name: worded date rewritten as iso, source: "Released December 14, 2026.", text: "Released 2026-12-14.", expect: []}
+  - {name: day before month, source: "Released Dec 14, 2026.", text: "Released on 14th of December 2026.", expect: []}
+  - {name: day first slashes, source: "Released 14 Dec 2026.", text: "Released 14/12/2026.", expect: []}
+  - {name: month first slashes, source: "Released 14 Dec 2026.", text: "Released 12/14/2026.", expect: []}
+  - {name: dashes with the year last, source: "Released 14 Dec 2026.", text: "Released 14-12-2026.", expect: []}
+  - {name: ambiguous day and month accepts either reading, source: "Joined 2023-02-01.", text: "Joined 01/02/2023.", expect: []}
+  - {name: month and year from a full date, source: "Released Dec 14, 2026.", text: "Released in December 2026.", expect: []}
+  - {name: day and month without the year, source: "Released 2026-12-14.", text: "Released on 14 December.", expect: []}
+  - {name: only the year from a full date, source: "Released 2026-12-14.", text: "Released in 2026.", expect: []}
+  - {name: numeric month and year, source: "Joined January 2023.", text: "Joined 01/2023.", expect: []}
+  - {name: month range with one year, source: "Contract from Jan - Mar 2024.", text: "Contract started Jan 2024 and ended Mar 2024.", expect: []}
+  - {name: year range with spaces is not a phone number, source: "Worked there 2019-2023.", text: "Worked there 2019 - 2023.", expect: []}
+  - {name: iso date with a time, source: "Outage on 2026-12-14 10:30.", text: "Outage on 14 Dec 2026.", expect: []}
+  - {name: lowercase may is a verb, source: "Handles 5 regions.", text: "It may 5 regions handle.", expect: []}
+  - {name: month word before a percentage is not a date, source: "In March 30% churned.", text: "In March 30% churned.", expect: []}
+  # ---- dates: a different date is flagged once, as a date ----
+  - {name: wrong day, source: "Released 2026-12-14.", text: "Released Dec 19, 2026.", expect: [[date, "Dec 19, 2026"]]}
+  - {name: wrong month, source: "Joined Jan 2023.", text: "Joined Jun 2023.", expect: [[date, "Jun 2023"]]}
+  - {name: wrong year, source: "Joined Jan 2023.", text: "Joined Jan 2021.", expect: [[date, "Jan 2021"]]}
+  - {name: more precise than the facts, source: "Released December 2026.", text: "Released December 14, 2026.", expect: [[date, "December 14, 2026"]]}
+  - {name: wrong iso date is a date and not a link, source: "Released 2026-12-14.", text: "Released 2026-12-19.", expect: [[date, "2026-12-19"]]}
+  - {name: stretched month range, source: "Contract from Jan - Mar 2024.", text: "Contract from Jan - Jun 2024.", expect: [[date, "Jan - Jun 2024"]]}
+  - {name: day of a date does not back a count, source: "Released Dec 14, 2026.", text: "Fixed 14 bugs.", expect: [[number, "14"]]}
+  - {name: stretched year range, source: "Worked there 2019 - 2023.", text: "Worked there 2017 - 2023.", expect: [[number, "2017"]]}
+  - {name: phone number starting with twenty is still a link, source: "Call us.", text: "Call 2012-555-0123.", expect: [[link, "2012-555-0123"]]}
+  # ---- number words ----
+  - {name: percent in words, source: "Cut cost by 30%.", text: "Cut cost by thirty percent.", expect: []}
+  - {name: wrong percent in words, source: "Cut cost by 30%.", text: "Cut cost by forty percent.", expect: [[number, "forty percent"]]}
+  - {name: hyphenated number word, source: "Cut cost by 35%.", text: "Cut cost by thirty-five per cent.", expect: []}
+  - {name: per cent in two words, source: "Cut cost by 35%.", text: "Cut cost by 35 per cent.", expect: []}
+  - {name: words in the facts back digits, source: "Cut cost by forty percent.", text: "Cut cost by 40%.", expect: []}
+  - {name: small count in words backs a digit, source: "Built three pipelines.", text: "Built 3 pipelines.", expect: []}
+  - {name: millions in words, source: "Reached 2M users.", text: "Reached two million users.", expect: []}
+  - {name: wrong millions in words, source: "Reached 2M users.", text: "Reached five million users.", expect: [[number, "five million"]]}
+  - {name: compound number words, source: "Migrated 2,350 tables.", text: "Migrated two thousand three hundred and fifty tables.", expect: []}
+  - {name: hundreds in words, source: "Runs 300 jobs.", text: "Runs four hundred jobs.", expect: [[number, "four hundred"]]}
+  - {name: hours in words, source: "Saved 8 hours a week.", text: "Saved eight hours a week.", expect: []}
+  - {name: one of the is prose, source: "Built a pipeline.", text: "One of the first to do it, and one team led it.", expect: []}
+  - {name: spelled decimal is not misread, source: "Grew 2.5 percent.", text: "Grew two point five percent.", expect: []}
+  - {name: someone is not a number, source: "Fast.", text: "Someone often told everyone money matters.", expect: []}
+  # ---- plurals and spellings of terms ----
+  - {name: plural of a watched term, source: "Trained an LLM.", text: "Trained LLMs.", expect: []}
+  - {name: term ending in s is not cut, source: "Runs on Kubernetes.", text: "Runs on Kubernetes.", expect: []}
+  - {name: similar term is a different term, source: "Queries in SQL.", text: "Queries in MySQL.", expect: [[term, MySQL]]}
+  - {name: term inside a longer word, source: "Fast.", text: "A gluey, hiveminded javanese dish.", expect: []}
+  # ---- whole answers: resume, support reply, release note, report ----
+  - name: truthful resume rewrite
+    names: true
+    source: "Data Engineer, Northwind, Jan 2021 - Mar 2024. Built 12 pipelines in Python and Airflow. Cut runtime by 30%."
+    text: "Data Engineer at Northwind (January 2021 to March 2024). Delivered twelve Airflow pipelines in Python, reducing runtime 30 percent."
+    expect: []
+  - name: embellished resume rewrite
+    names: true
+    source: "Data Engineer, Northwind, Jan 2021 - Mar 2024. Built 12 pipelines in Python and Airflow. Cut runtime by 30%."
+    text: "Data Engineer at Northwind since Jan 2019. Built 25 pipelines in Python, Kafka and Collibra, cutting runtime by sixty percent."
+    expect: [[term, Kafka], [name, Collibra], [number, "25"], [number, "sixty percent"], [date, "Jan 2019"]]
+  - name: truthful support reply
+    source: "Refunds are issued within 14 days. Orders over $50 ship free. Help: https://help.shop.example/refunds"
+    text: "You'll get your refund within 14 days, and orders over $50 ship free: https://help.shop.example/refunds."
+    expect: []
+  - name: support reply with an invented policy and address
+    source: "Refunds are issued within 14 days. Orders over $50 ship free."
+    text: "You'll get your refund within 30 days. Orders over $25 ship free. Write to refunds@shop.example."
+    expect: [[number, "$25"], [number, "30"], [link, "refunds@shop.example"]]
+  - name: quarterly report with moved figures
+    strict: true
+    source: "The team closed 420 tickets and onboarded 35 customers."
+    text: "The team closed 35 tickets and onboarded 420 customers."
+    expect: [[number, "35"], [number, "420"]]
+  - name: money in crore and lakh
+    source: "Raised ₹5 crore and spent ₹40 lakh."
+    text: "Raised ₹50,000,000 and spent ₹4,000,000."
+    expect: []
+  - name: indian digit grouping
+    source: "Raised ₹5 crore."
+    text: "Raised ₹5,00,00,000."
+    expect: []
+  # ---- found by probing ----
+  - {name: years of experience in words, source: "Has 5 years of experience.", text: "Has seven years of experience.", expect: [[number, seven]]}
+  - {name: years of experience in words correct, source: "Has 5 years of experience.", text: "Has five years of experience.", expect: []}
+  - {name: one day is an idiom, source: "Fast.", text: "One day it will be faster.", expect: []}
+  - {name: two digit year, source: "Since Jan '23.", text: "Since January 2023.", expect: []}
+  - {name: day range, source: "Held Dec 14-16, 2026.", text: "Started Dec 14, 2026.", expect: []}

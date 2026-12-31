@@ -100,7 +100,8 @@ message, which can echo API keys) and nothing is re-raised.
 | `truth-guard check FACTS.yaml DRAFT.yaml` | scoped claims against a fact sheet |
 | `truth-guard check-text ANSWER --source DOC [--source ...]` | plain text against source documents (`-` = stdin) |
 
-Options: `--json` for machine output; `check-text` also takes `--vocabulary tech|none` and `--term X`.
+Options: `--json` for machine output; `check-text` also takes `--vocabulary tech|none`, `--term X`,
+`--unknown-names` and `--strict-numbers`.
 Exit codes: `0` supported, `1` violations, `2` bad input.
 
 ## What it checks
@@ -108,11 +109,13 @@ Exit codes: `0` supported, `1` violations, `2` bad input.
 | Kind | Example | Rule |
 |---|---|---|
 | **term** | the source says PostgreSQL, the answer adds MySQL | every watched term must be in that scope's facts |
-| **number** | the source says 35%, the answer says 50% | every number must appear in that scope's facts, after normalising (`2 TB+` = `2TB+`, `1,200` = `1200`, ranges split) |
+| **number** | the source says 35%, the answer says 50% | every number must appear in that scope's facts, after normalising (`2 TB+` = `2TB+`, `1,200` = `1.2k`, `$1.2M` = `$1.2 million`, `30 percent` = `thirty percent` = `30%`, ranges split) |
+| **name** (opt-in) | the answer adds Collibra, which is on no word list | with `flag_unknown_names`, a capitalised or tool-like word must appear somewhere in that scope's facts |
+| **date** | the source says 2026-12-14, the answer says Dec 19, 2026 | same date in any common format; a claim may be vaguer ("Dec 2026"), never more precise |
 | **link** | the answer adds `sales@orbit.example` | URLs, emails and phone numbers must appear in the facts or the scope's `links` |
 | **scope** | a claim tagged with a scope that doesn't exist | scope names and aliases must be in the fact sheet |
 
-Watched terms are the built-in `tech` list (about 60 common tools: Python, Kafka, Snowflake, PostgreSQL,
+Watched terms are the built-in `tech` list (about 150 common tools: Python, Kafka, Snowflake, PostgreSQL,
 LangGraph...), plus every term in your fact sheet and `extra_terms`. Use `vocabulary: [none]` in other
 domains and list your own words (drug names, product names, part numbers).
 
@@ -130,13 +133,14 @@ domains and list your own words (drug names, product names, part numbers).
 
 ## Limits
 
-- A claim with **no number, no watched term and no link** isn't checked ("the update is more reliable").
-  This is a backstop for the most damaging errors, not a semantic verifier. Keep a human or a semantic check
-  for the rest.
-- A number is checked to **exist** in the scope's facts, not to describe the **same thing**: "500 users"
-  passes if 500 appears anywhere in that scope.
-- Terms outside the watched vocabulary aren't detected. Add them to `extra_terms` (or `--term`).
-- Matching is English-centric (word boundaries, number formats).
+A backstop for the most damaging errors, not a semantic verifier. Keep a human or a semantic check for the rest.
+
+- **Only specifics are checked.** "The update is more reliable" has no term, number, date or link, so it passes.
+- **Numbers are matched by value, not meaning.** "500 users" passes if the facts say "500 requests". `strict_numbers`
+  (`--strict-numbers`) catches that for numbers without a unit.
+- **Only listed terms are watched.** `flag_unknown_names` (`--unknown-names`) also flags names on no list. It is a
+  heuristic: it can flag an ordinary capitalised word, and misses lowercase names or one that opens a sentence.
+- **English-centric.** Word boundaries, number words, month names and number formats are English.
 
 ## Versioning
 
